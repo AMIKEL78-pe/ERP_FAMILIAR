@@ -36,6 +36,12 @@ input[type=radio],input[type=checkbox]{accent-color:var(--tinta);width:17px;heig
 .tab span{display:flex;justify-content:space-between;gap:8px}
 .tab .bar{height:5px;background:var(--mesa);margin:2px 0 8px}.bar i{display:block;height:100%}
 .tab .ac{border-top:1px solid var(--linea);padding-top:7px;font-weight:700}
+.fijo{position:sticky;top:0;z-index:3;background:var(--tinta);color:#fff;border-radius:6px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));box-shadow:0 4px 14px #27276b40}
+.fijo div{padding:10px 16px;font-size:13px;border-left:1px solid #ffffff38;min-width:0}.fijo div:first-child{border-left:0}
+.fijo b{display:block;font-size:24px;line-height:1.25;white-space:nowrap}.fijo small{font-size:13px;color:#dfe4f5;display:block}
+.fijo .q{background:#fff;color:var(--verde);border:2px solid var(--tinta);border-radius:6px}.fijo .q.neg{color:var(--rojo)}.fijo .q small{color:var(--suave)}
+html{scroll-padding-top:104px}
+.vivo{margin-bottom:14px;background:var(--mesa);border-radius:6px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));font-size:13px;color:var(--suave)}.vivo span{padding:9px 12px}.vivo b{display:block;font-size:17px;color:var(--tinta);white-space:nowrap}.vivo b.r{color:var(--rojo)}.vivo b.v{color:var(--verde)}
 .hoja{border-top:6px solid var(--c);padding:0}
 .kpi{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--linea)}
 .kpi div{padding:14px 16px;font-size:13px;color:var(--suave);border-left:1px solid var(--linea)}.kpi div:first-child{border-left:0}
@@ -101,7 +107,9 @@ dialog h2{margin:0 0 14px}
  .acc{display:none;position:absolute;right:0;top:100%;margin-top:6px;z-index:5;width:220px;grid-template-columns:1fr;background:#fff;border:1px solid var(--linea);border-radius:8px;padding:10px;box-shadow:0 12px 34px #27276b40}.acc.ab{display:grid}.acc button{height:46px}}
 @media(max-width:900px){#general .des{display:none}.movil{display:block}}
 @media(max-width:600px){
- body{font-size:16px}
+ body{font-size:16px}html{scroll-padding-top:112px;scroll-padding-bottom:80px}
+ .fijo div{padding:7px 8px;font-size:12px}.fijo b{font-size:clamp(14px,4.4vw,19px)}.fijo small{font-size:11.5px;line-height:1.25}
+ .vivo span{padding:8px}.vivo b{font-size:clamp(13px,4vw,16px)}
  .todo{padding:14px max(10px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));gap:12px}
  h1{font-size:22px}button{min-height:44px}.cab{padding:6px 14px}
  .estado{padding:14px}.modo label{min-height:40px}
@@ -136,6 +144,7 @@ dialog h2{margin:0 0 14px}
   <input type="file" id="fArch" accept=".json,application/json" hidden>
  </div>
 </header>
+<section class="fijo" id="fijo" aria-label="Totales del mes"></section>
 <section class="caja estado"><p id="resumen"></p>
 <fieldset class="modo"><legend>Contar los gastos en</legend>
  <label><input type="radio" name="modo" value="mes"> el mes al que corresponden</label>
@@ -150,6 +159,7 @@ dialog h2{margin:0 0 14px}
 <div id="barra"><button data-add="ingreso">Agregar ingreso</button><button data-add="gasto">Agregar gasto</button></div>
 <dialog id="dlg" aria-labelledby="dT"><form id="frm" method="dialog" novalidate>
  <h2 id="dT"></h2>
+ <div class="vivo" id="vivo" aria-live="polite"></div>
  <div class="g2">
   <label class="c t">Concepto<input name="concepto" maxlength="80" autocomplete="off"></label>
   <label class="c">Monto (S/)<input name="monto" inputmode="decimal" autocomplete="off"></label>
@@ -240,6 +250,10 @@ function meses(){
 }
 const suma=l=>Math.round(l.reduce((s,i)=>s+i.monto*100,0))/100;
 function calc(){let ac=0;return meses().map(m=>{const l=D.items.filter(i=>clave(i)===m),ing=suma(l.filter(i=>i.tipo==='ingreso')),gas=suma(l.filter(i=>i.tipo==='gasto'));const antes=ac;ac=Math.round((ac+ing-gas)*100)/100;return{m,l,ing,gas,antes,ac}})}
+const neto=l=>suma(l.filter(i=>i.tipo==='ingreso'))-suma(l.filter(i=>i.tipo==='gasto'));
+const r2=n=>Math.round(n*100)/100;
+// Dinero real: todo lo ya recibido menos todo lo ya pagado, de cualquier mes
+const enMano=()=>r2(neto(D.items.filter(i=>i.listo)));
 function cambio(){guardar();pintar()}
 
 function pintar(){
@@ -259,18 +273,20 @@ function pintar(){
  $('#tabs').scrollLeft=sx;
  const c=C.find(c=>c.m===act),ing=c.l.filter(i=>i.tipo==='ingreso'),gas=c.l.filter(i=>i.tipo==='gasto'),pend=suma(gas.filter(i=>!i.listo)),cob=suma(ing.filter(i=>!i.listo));
  const corta=f=>+f.slice(8)+' '+MESES[+f.slice(5,7)-1].slice(0,3).toLowerCase();
- const fila=i=>{const ok=i.tipo==='gasto'?'Pagado':'Recibido',p=i.dudoso?['du','Confirmar']:i.listo?['ok',ok]:['','Pendiente'],nt=[i.mes!==act?'Corresponde a '+nomMes(i.mes).toLowerCase():'',i.nota].filter(Boolean).join('. ');
+ const fila=i=>{const ok=i.tipo==='gasto'?'Pagado':'Recibido',p=i.listo?['ok',ok]:i.dudoso?['du','Confirmar']:['','Pendiente'],nt=[i.mes!==act?'Corresponde a '+nomMes(i.mes).toLowerCase():'',i.nota].filter(Boolean).join('. ');
   return`<div class="f"><label title="${ok}"><input type="checkbox" data-ok="${i.id}" ${i.listo?'checked':''} aria-label="${ok}: ${esc(i.concepto)}"></label><button class="it" data-ed="${i.id}" title="Editar"><span class="n">${esc(i.concepto)}${nt?`<small>${esc(nt)}</small>`:''}</span><span class="fe">${i.fecha?corta(i.fecha):''}</span><span class="pill ${p[0]}">${p[1]}</span><span>${S(i.monto)}</span></button></div>`};
  const grupos=l=>{const cs=[...new Set([...CATS.gasto,...CATS.ingreso,...l.map(i=>i.categoria)])];return cs.map(k=>{const g=l.filter(i=>i.categoria===k).sort((a,b)=>b.monto-a.monto);return g.length?`<div class="sub"><span>${esc(k)}</span><span>${S(suma(g))}</span></div>${g.map(fila).join('')}`:''}).join('')};
  const tabla=(k,n,cl,l)=>`<div class="cab"><h3 class="${cl}">${n}</h3><button class="add fuerte" data-add="${k}">Agregar ${k}</button></div><div class="f tit"><span></span><div class="it"><span>Concepto</span><span class="fe">Fecha</span><span class="es">Estado</span><span>Monto</span></div></div>${l.length?grupos(l):`<p class="vacio">Sin ${n.toLowerCase()} registrados.</p>`}`;
- const adel=D.modo==='mes'?D.items.filter(i=>i.tipo==='gasto'&&i.mes!==act&&i.fecha.slice(0,7)===act):[],ta=suma(adel),dud=c.l.filter(i=>i.dudoso).length;
+ const adel=D.modo==='mes'?D.items.filter(i=>i.tipo==='gasto'&&i.mes!==act&&i.fecha.slice(0,7)===act):[],ta=suma(adel),dud=c.l.filter(i=>i.dudoso&&!i.listo).length;
  const ln=(t,v,x='')=>`<p class="${x}"><span>${t}</span><span>${v}</span></p>`;
+ const rec=suma(ing.filter(i=>i.listo)),pag=suma(gas.filter(i=>i.listo)),mano=enMano(),otros=r2(mano-rec+pag);
+ $('#fijo').innerHTML=`<div>Total ingresos<b>${S(c.ing)}</b><small>Recibido ${S(rec)}</small></div><div>Gastos pagados<b>${S(pag)}</b><small>Falta pagar ${S(pend)}</small></div><div class="q ${mano<0?'neg':''}">Te queda ahora<b>${S(mano)}</b><small>Al cierre de ${MESES[+act.slice(5)-1].toLowerCase()} ${S(c.ac)}</small></div>`;
  $('#hoja').style.setProperty('--c',col(act));$('#hoja').setAttribute('aria-label',nomMes(act));
  $('#hoja').innerHTML=`<div class="cab"><h2>${nomMes(act)}</h2></div><div class="kpi">
  <div>Saldo anterior<b class="${c.antes<0?'r':''}">${S(c.antes)}</b><small>Viene del mes previo</small></div><div>Ingresos<b class="a">${S(c.ing)}</b><small>Por cobrar ${S(cob)}</small></div><div>Gastos<b class="r">${S(c.gas)}</b><small>Por pagar ${S(pend)}</small></div><div>Saldo al cierre<b class="${c.ac<0?'r':'v'}">${S(c.ac)}</b><small>Pasa al mes siguiente</small></div></div>
- ${dud?`<p class="aviso">${dud===1?'Hay un dato':'Hay '+dud+' datos'} por confirmar. Toca la línea, corrige lo necesario y desmarca la casilla "Dato por confirmar".</p>`:''}
+ ${dud?`<p class="aviso">${dud===1?'Hay un dato':'Hay '+dud+' datos'} por confirmar. Toca la línea, corrígela si hace falta, o marca su casilla cuando ya esté pagada o recibida.</p>`:''}
  <div class="cols"><section class="col">${tabla('ingreso','Ingresos','a',ing)}<div class="tot a">Total ingresos<span>${S(c.ing)}</span></div>
- <div class="cuadre abajo"><h3>Cuadre del mes</h3>${ln('Saldo anterior',S(c.antes))}${ln('Más ingresos',S(c.ing))}${ln('Menos gastos',S(-c.gas))}${ln('Saldo al cierre',S(c.ac),'s '+(c.ac<0?'r':'v'))}${adel.length?ln(`Pagos adelantados de otros meses (${adel.length})`,S(-ta))+ln('Saldo después de adelantos',S(c.ac-ta),'s '+(c.ac-ta<0?'r':'v')):''}</div></section>
+ <div class="cuadre abajo"><h3>Lo que tienes ahora</h3>${ln('Ingresos recibidos',S(rec))}${ln('Menos gastos pagados',S(-pag))}${otros?ln('Movimientos ya hechos de otros meses',S(otros)):''}${ln('Te queda ahora',S(mano),'s '+(mano<0?'r':'v'))}<h3>Cuadre previsto del mes</h3>${ln('Saldo anterior',S(c.antes))}${ln('Más ingresos',S(c.ing))}${ln('Menos gastos',S(-c.gas))}${ln('Saldo al cierre',S(c.ac),'s '+(c.ac<0?'r':'v'))}${adel.length?ln(`Pagos adelantados de otros meses (${adel.length})`,S(-ta))+ln('Saldo después de adelantos',S(c.ac-ta),'s '+(c.ac-ta<0?'r':'v')):''}</div></section>
  <section class="col">${tabla('gasto','Gastos','r',gas)}<div class="tot r abajo">Total gastos<span>${S(c.gas)}</span></div></section></div>`;
  semana();general(C);
 }
@@ -315,20 +331,26 @@ function abrir(tipo,i){
  const v=i||{concepto:'',monto:'',categoria:cs[0],mes:act,fecha:'',ini:'',fin:'',nota:'',dias:[]};
  for(const k of['concepto','monto','categoria','mes','fecha','ini','fin','nota'])F[k].value=v[k];
  F.repetir.value='0';F.listo.checked=!!v.listo;F.dudoso.checked=!!v.dudoso;DIAS.forEach((_,n)=>F['d'+n].checked=v.dias.includes(n));
- dlg.showModal();F.concepto.focus();
+ vivo();dlg.showModal();F.concepto.focus();
 }
+function vivo(){
+ const m=leerMonto(F.monto.value)||0,o={id:editar?editar.id:'nuevo',tipo:tipoN,monto:m,mes:F.mes.value,fecha:F.fecha.value,listo:F.listo.checked},L=D.items.filter(i=>i.id!==o.id).concat(o),k=clave(o);
+ const ing=suma(L.filter(i=>i.tipo==='ingreso'&&clave(i)===k)),q=r2(neto(L.filter(i=>i.listo))),z=r2(neto(L.filter(i=>clave(i)<=k)));
+ $('#vivo').innerHTML=`<span>Total ingresos<b>${S(ing)}</b></span><span>Te queda ahora<b class="${q<0?'r':'v'}">${S(q)}</b></span><span>Al cierre del mes<b class="${z<0?'r':'v'}">${S(z)}</b></span>`;
+}
+$('#frm').addEventListener('input',vivo);
 function leerMonto(t){t=t.replace(/S\/|\s/g,'');if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t))t=t.replace(/,/g,'');else t=t.replace(',','.');return/^\d+(\.\d+)?$/.test(t)?Math.round(+t*100)/100:NaN}
 $('#frm').addEventListener('submit',e=>{
  e.preventDefault();const monto=leerMonto(F.monto.value),con=F.concepto.value.trim(),err=(m,c)=>{$('#err').textContent=m;$('#err').hidden=false;c.focus()};
  if(!con)return err('Escribe el concepto.',F.concepto);if(isNaN(monto))return err('Escribe el monto solo con números, por ejemplo 380 o 917.50.',F.monto);
  const dias=DIAS.map((_,n)=>n).filter(n=>F['d'+n].checked);
  if(F.ini.value&&F.fin.value&&F.fin.value<=F.ini.value)return err('La hora "Hasta" debe ser posterior a "Desde".',F.fin);
- const o={id:editar?editar.id:uid(),tipo:tipoN,concepto:con,monto,categoria:F.categoria.value,mes:F.mes.value,fecha:F.fecha.value,listo:F.listo.checked,dudoso:F.dudoso.checked,dias,ini:F.ini.value,fin:F.fin.value,nota:F.nota.value.trim()};
+ const o={id:editar?editar.id:uid(),tipo:tipoN,concepto:con,monto,categoria:F.categoria.value,mes:F.mes.value,fecha:F.fecha.value,listo:F.listo.checked,dudoso:F.dudoso.checked&&!F.listo.checked,dias,ini:F.ini.value,fin:F.fin.value,nota:F.nota.value.trim()};
  const antes=JSON.stringify(D);
  if(editar)D.items=D.items.map(x=>x.id===o.id?o:x);else D.items.push(o);
  const n=+F.repetir.value;for(let k=1;k<=n;k++)D.items.push({...o,id:uid(),mes:masMes(o.mes,k),fecha:masFecha(o.fecha,k),listo:false});
  for(const i of D.items)if(i.mes>D.hasta)D.hasta=i.mes;
- act=clave(o);dlg.close();cambio();toast(n?`Guardado en ${n+1} meses`:'Guardado',antes);
+ act=clave(o);dlg.close();cambio();toast((n?`Guardado en ${n+1} meses`:'Guardado')+`. Te queda ${S(enMano())}`,antes);
 });
 $('#bCan').onclick=()=>dlg.close();
 $('#bDel').onclick=()=>{const antes=JSON.stringify(D),n=editar.concepto;D.items=D.items.filter(x=>x.id!==editar.id);dlg.close();cambio();toast(`Eliminado: ${n}`,antes)};
@@ -346,7 +368,7 @@ $('#tabs').addEventListener('click',e=>{const t=e.target.closest('[data-m]');if(
 $('#bMes').onclick=()=>{const m=meses();D.hasta=masMes(m[m.length-1],1);act=D.hasta;cambio();$(`[data-m="${act}"]`).scrollIntoView({inline:'nearest',block:'nearest'})};
 $('#tabs').addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d||!e.target.dataset.m)return;const m=meses(),n=m[m.indexOf(act)+d];if(n){e.preventDefault();act=n;pintar();$(`[data-m="${n}"]`).focus()}});
 for(const z of['#hoja','#semana'])$(z).addEventListener('click',e=>{const a=e.target.closest('[data-add]'),i=e.target.closest('[data-ed]');if(a)abrir(a.dataset.add);else if(i){const x=D.items.find(x=>x.id===i.dataset.ed);abrir(x.tipo,x)}});
-$('#hoja').addEventListener('change',e=>{const id=e.target.dataset.ok;if(id){D.items.find(x=>x.id===id).listo=e.target.checked;cambio();const n=$(`[data-ok="${id}"]`);n&&n.focus()}});
+$('#hoja').addEventListener('change',e=>{const id=e.target.dataset.ok;if(id){const antes=JSON.stringify(D),x=D.items.find(x=>x.id===id);x.listo=e.target.checked;if(x.listo)x.dudoso=false;cambio();toast(`${x.listo?(x.tipo==='gasto'?'Pagado':'Recibido'):'Pendiente'}: ${x.concepto}. Te queda ${S(enMano())}`,antes);const n=$(`[data-ok="${id}"]`);n&&n.focus()}});
 document.querySelectorAll('[name=modo]').forEach(r=>r.onchange=()=>{D.modo=r.value;cambio()});
 function bajar(n,t,tipo){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:tipo}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
